@@ -28,9 +28,11 @@ export class ApiError extends Error {
   }
 }
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+
 async function tryRefreshToken(): Promise<string | null> {
   if (!refreshPromise) {
-    refreshPromise = fetch("/api/auth/refresh", {
+    refreshPromise = fetch(`${API_BASE}/api/auth/refresh`, {
       method: "POST",
       credentials: "include",
     })
@@ -67,7 +69,8 @@ async function apiFetch(
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(path, {
+  const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
+  const res = await fetch(url, {
     ...init,
     headers,
     credentials: "include",
