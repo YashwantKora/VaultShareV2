@@ -87,6 +87,13 @@ async function apiFetch(
 }
 
 async function parseJson<T>(res: Response): Promise<T> {
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    throw new ApiError(
+      res.status,
+      "Cannot connect to API backend. Did you configure VITE_API_BASE_URL to your Render backend in Vercel?"
+    );
+  }
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
     throw new ApiError(

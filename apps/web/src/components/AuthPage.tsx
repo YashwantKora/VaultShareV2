@@ -22,7 +22,13 @@ export function AuthPage({ onAuth }: { onAuth: (user: User) => void }) {
           : await api.login({ email, password });
       onAuth(user);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Authentication failed");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+          ? err.message
+          : "Authentication failed"
+      );
     } finally {
       setLoading(false);
     }

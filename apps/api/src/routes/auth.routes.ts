@@ -25,11 +25,15 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-function setRefreshCookie(res: Parameters<typeof authRouter.post>[1] extends (...args: infer A) => unknown ? A[1] : never, rawToken: string) {
+function setRefreshCookie(
+  res: Parameters<typeof authRouter.post>[1] extends (...args: infer A) => unknown ? A[1] : never,
+  rawToken: string
+) {
+  const isProd = env.NODE_ENV === "production";
   res.cookie(REFRESH_COOKIE_NAME, rawToken, {
     httpOnly: true,
-    sameSite: "lax",
-    secure: env.NODE_ENV === "production",
+    sameSite: isProd ? "none" : "lax",
+    secure: isProd,
     maxAge: REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000,
     path: "/api/auth",
   });
