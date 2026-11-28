@@ -1,0 +1,21 @@
+{
+  "name": "vaultshare",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c cyan,green \"npm --workspace apps/api run dev\" \"npm --workspace apps/web run dev\"",
+    "build": "npm --workspace apps/api run build && npm --workspace apps/web run build",
+    "test": "npm --workspace apps/api test",
+    "db:migrate": "npm --workspace apps/api run db:migrate",
+    "db:push": "npm --workspace apps/api run db:push",
+    "db:generate": "npm --workspace apps/api run db:generate",
+    "db:studio": "npm --workspace apps/api run db:studio"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    background-color: #09090b;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  code, pre, .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+.brutal-card {
+  background-color: #13131a;
+  border: 2px solid #e4e4e7;
+  box-shadow: 5px 5px 0px #000000;
+}
+
+.brutal-card-lime {
+  background-color: #13131a;
+  border: 2px solid #a3e635;
+  box-shadow: 5px 5px 0px #a3e635;
+}
+
+.brutal-card-yellow {
+  background-color: #13131a;
+  border: 2px solid #facc15;
+  box-shadow: 5px 5px 0px #facc15;
+}
+
+.brutal-card-coral {
+  background-color: #13131a;
+  border: 2px solid #fb7185;
+  box-shadow: 5px 5px 0px #fb7185;
+}
+
+.brutal-card-cyan {
+  background-color: #13131a;
+  border: 2px solid #38bdf8;
+  box-shadow: 5px 5px 0px #38bdf8;
+}
+
+.brutal-btn {
+  border: 2px solid #e4e4e7;
+  box-shadow: 3px 3px 0px #000000;
+  transition: transform 100ms ease, box-shadow 100ms ease, background-color 100ms ease;
+}
+
+.brutal-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px #000000;
+}
+
+.brutal-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #000000;
+}
+
+.brutal-btn-lime {
+  background-color: #a3e635;
+  color: #09090b;
+  border: 2px solid #09090b;
+  box-shadow: 4px 4px 0px #e4e4e7;
+  transition: transform 100ms ease, box-shadow 100ms ease;
+}
+
+.brutal-btn-lime:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #e4e4e7;
+}
+
+.brutal-btn-lime:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #e4e4e7;
+}
+
+.brutal-input {
+  background-color: #09090b;
+  border: 2px solid #52525b;
+  color: #f4f4f5;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.brutal-input:focus {
+  outline: none;
+  border-color: #a3e635;
+  box-shadow: 3px 3px 0px #a3e635;
+}

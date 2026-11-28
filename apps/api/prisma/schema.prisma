@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SharePermission {
+  VIEW
+  DOWNLOAD
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AuditAction {
+  UPLOAD
+  SCAN
+  SHARE_CREATED
+  VIEW
+  DOWNLOAD
+  SHARE_UNLOCK
+  SHARE_REVOKED
+  ACCESS_DENIED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  refreshTokens  RefreshToken[]
+  ownedFiles     FileObject[]   @relation("OwnedFiles")
+  sentShares     Share[]        @relation("SentShares")
+  receivedShares Share[]        @relation("ReceivedShares")
+  auditLogs      AuditLog[]     @relation("AuditActor")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model FileObject {
+  id             String   @id @default(uuid())
+  ownerId        String
+  originalName   String
+  mimeType       String
+  sizeBytes      Int
+  storagePath    String
+  wrappedDek     String
+  dekIv          String
+  dekAuthTag     String
+  fileIv         String
+  fileAuthTag    String
+  sha256         String
+  briefSummary   String?
+  briefCategory  String?
+  briefKeyPoints Json?
+  briefMode      String?
+  createdAt      DateTime @default(now())
+
+  owner     User       @relation("OwnedFiles", fields: [ownerId], references: [id], onDelete: Cascade)
+  aiScan    AiScan?
+  shares    Share[]
+  auditLogs AuditLog[]
+
+  @@index([ownerId])
+}
+
+model AiScan {
+  id                     String          @id @default(uuid())
+  fileId                 String          @unique
+  riskLevel              RiskLevel
+  summary                String
+  findings               Json
+  recommendedPermission  SharePermission
+  recommendedExpiryHours Int
+  scanMode               String
+  createdAt              DateTime        @default(now())
+
+  file FileObject @relation(fields: [fileId], references: [id], onDelete: Cascade)
+}
+
+model Share {
+  id             String          @id @default(uuid())
+  fileId         String
+  ownerId        String
+  recipientId    String
+  permission     SharePermission
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  passwordHash   String?
+  accessCount    Int             @default(0)
+  lastAccessedAt DateTime?
+  createdAt      DateTime        @default(now())
+
+  file      FileObject @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  owner     User       @relation("SentShares", fields: [ownerId], references: [id], onDelete: Cascade)
+  recipient User       @relation("ReceivedShares", fields: [recipientId], references: [id], onDelete: Cascade)
+  auditLogs AuditLog[]
+
+  @@index([recipientId])
+  @@index([ownerId])
+  @@index([fileId])
+}
+
+model AuditLog {
+  id        String      @id @default(uuid())
+  fileId    String
+  shareId   String?
+  actorId   String
+  action    AuditAction
+  metadata  Json?
+  createdAt DateTime    @default(now())
+
+  file  FileObject @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  share Share?     @relation(fields: [shareId], references: [id], onDelete: SetNull)
+  actor User       @relation("AuditActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([fileId])
+  @@index([actorId])
+}

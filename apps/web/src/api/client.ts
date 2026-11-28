@@ -1,0 +1,263 @@
+import type {
+  SharePermission,
+  ShareRecord,
+  User,
+  VaultFile,
+  VaultFileDetail,
+} from "../types";
+
+let accessToken: string | null = null;
+let refreshPromise: Promise<string | null> | null = null;
+
+export function setAccessToken(token: string | null) {
+  accessToken = token;
+}
+
+export function getAccessToken() {
+  return accessToken;
+}
+
+export class ApiError extends Error {
+  status: number;
+  data: Record<string, unknown>;
+
+  constructor(status: number, message: string, data: Record<string, unknown> = {}) {
+    super(message);
+    this.status = status;
+    this.data = data;
+  }
+}
+
+async function tryRefreshToken(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = fetch("/api/auth/refresh", {
+      method: "POST",
+      credentials: "include",
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          setAccessToken(null);
+          return null;
+        }
+        const data = (await res.json()) as { accessToken: string };
+        setAccessToken(data.accessToken);
+        return data.accessToken;
+      })
+      .catch(() => {
+        setAccessToken(null);
+        return null;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+async function apiFetch(
+  path: string,
+  init: RequestInit = {},
+  retryOn401 = true
+): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (accessToken) {
+    headers.set("Authorization", `Bearer ${accessToken}`);
+  }
+  if (!(init.body instanceof FormData) && init.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const res = await fetch(path, {
+    ...init,
+    headers,
+    credentials: "include",
+  });
+
+  if (res.status === 401 && retryOn401 && !path.startsWith("/api/auth/")) {
+    const newToken = await tryRefreshToken();
+    if (newToken) {
+      return apiFetch(path, init, false);
+    }
+  }
+
+  return res;
+}
+
+async function parseJson<T>(res: Response): Promise<T> {
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      typeof data.error === "string" ? data.error : `Request failed (${res.status})`,
+      data
+    );
+  }
+  return data as T;
+}
+
+export const api = {
+  async register(payload: { name: string; email: string; password: string }) {
+    const res = await apiFetch("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    const data = await parseJson<{ accessToken: string; user: User }>(res);
+    setAccessToken(data.accessToken);
+    return data.user;
+  },
+
+  async login(payload: { email: string; password: string }) {
+    const res = await apiFetch("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    const data = await parseJson<{ accessToken: string; user: User }>(res);
+    setAccessToken(data.accessToken);
+    return data.user;
+  },
+
+  async refreshSession(): Promise<User | null> {
+    const res = await fetch("/api/auth/refresh", {
+      method: "POST",
+      credentials: "include",
+    });
+    if (!res.ok) {
+      setAccessToken(null);
+      return null;
+    }
+    const data = (await res.json()) as { accessToken: string; user: User };
+    setAccessToken(data.accessToken);
+    return data.user;
+  },
+
+  async logout() {
+    await apiFetch("/api/auth/logout", { method: "POST" }, false);
+    setAccessToken(null);
+  },
+
+  async searchUsers(q: string): Promise<User[]> {
+    const res = await apiFetch(`/api/users/search?q=${encodeURIComponent(q)}`);
+    const data = await parseJson<{ users: User[] }>(res);
+    return data.users;
+  },
+
+  async listFiles(): Promise<VaultFile[]> {
+    const res = await apiFetch("/api/files");
+    const data = await parseJson<{ files: VaultFile[] }>(res);
+    return data.files;
+  },
+
+  async uploadFile(file: File): Promise<VaultFile> {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await apiFetch("/api/files", {
+      method: "POST",
+      body: form,
+    });
+    const data = await parseJson<{ file: VaultFile }>(res);
+    return data.file;
+  },
+
+  async getFileDetail(fileId: string): Promise<VaultFileDetail> {
+    const res = await apiFetch(`/api/files/${fileId}`);
+    const data = await parseJson<{ file: VaultFileDetail }>(res);
+    return data.file;
+  },
+
+  async deleteFile(fileId: string): Promise<void> {
+    const res = await apiFetch(`/api/files/${fileId}`, { method: "DELETE" });
+    await parseJson<{ ok: boolean }>(res);
+  },
+
+  async createShare(payload: {
+    fileId: string;
+    recipientId?: string;
+    recipientEmail?: string;
+    permission: SharePermission;
+    expiresInHours?: number;
+    expiresAt?: string;
+    password?: string;
+  }): Promise<ShareRecord> {
+    const res = await apiFetch("/api/shares", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    const data = await parseJson<{ share: ShareRecord }>(res);
+    return data.share;
+  },
+
+  async listSentShares(): Promise<ShareRecord[]> {
+    const res = await apiFetch("/api/shares/sent");
+    const data = await parseJson<{ shares: ShareRecord[] }>(res);
+    return data.shares;
+  },
+
+  async listReceivedShares(): Promise<ShareRecord[]> {
+    const res = await apiFetch("/api/shares/received");
+    const data = await parseJson<{ shares: ShareRecord[] }>(res);
+    return data.shares;
+  },
+
+  async revokeShare(shareId: string): Promise<void> {
+    const res = await apiFetch(`/api/shares/${shareId}/revoke`, { method: "PATCH" });
+    await parseJson<{ share: unknown }>(res);
+  },
+
+  async unlockShare(shareId: string, password: string): Promise<string> {
+    const res = await apiFetch(`/api/shares/${shareId}/unlock`, {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    });
+    const data = await parseJson<{ unlockToken: string }>(res);
+    return data.unlockToken;
+  },
+
+  async fetchShareBlob(
+    shareId: string,
+    mode: "view" | "download",
+    unlockToken?: string
+  ): Promise<Blob> {
+    const headers: Record<string, string> = {};
+    if (unlockToken) {
+      headers["X-Share-Unlock"] = unlockToken;
+    }
+    const res = await apiFetch(`/api/shares/${shareId}/content?mode=${mode}`, {
+      headers,
+    });
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      throw new ApiError(
+        res.status,
+        typeof data.error === "string" ? data.error : `Failed to load file (${res.status})`,
+        data
+      );
+    }
+    return res.blob();
+  },
+
+  async fetchOwnerBlob(fileId: string): Promise<Blob> {
+    const res = await apiFetch(`/api/files/${fileId}/content?mode=view`);
+    if (!res.ok) {
+      throw new ApiError(res.status, "Failed to preview file");
+    }
+    return res.blob();
+  },
+
+  async getAiStatus(): Promise<{ geminiConfigured: boolean; model: string }> {
+    const res = await apiFetch("/api/ai/status");
+    return parseJson(res);
+  },
+
+  async chatVaultAware(payload: {
+    message: string;
+    previousInteractionId?: string;
+    fileId?: string;
+    shareId?: string;
+  }): Promise<{ reply: string; interactionId: string | null; mode: string }> {
+    const res = await apiFetch("/api/ai/chat", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    return parseJson(res);
+  },
+};
