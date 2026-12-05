@@ -6,8 +6,30 @@ import type {
   VaultFileDetail,
 } from "../types";
 
+const REFRESH_STORAGE_KEY = "vaultshare_refresh_token";
+
 let accessToken: string | null = null;
-let refreshPromise: Promise<string | null> | null = null;
+let refreshPromise: Promise<{ accessToken: string; user: User } | null> | null = null;
+
+function getStoredRefreshToken(): string | null {
+  try {
+    return window.localStorage.getItem(REFRESH_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function setStoredRefreshToken(token: string | null) {
+  try {
+    if (token) {
+      window.localStorage.setItem(REFRESH_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(REFRESH_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota/private-mode errors
+  }
+}
 
 export function setAccessToken(token: string | null) {
   accessToken = token;
@@ -30,20 +52,31 @@ export class ApiError extends Error {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
-async function tryRefreshToken(): Promise<string | null> {
+async function performRefresh(): Promise<{ accessToken: string; user: User } | null> {
   if (!refreshPromise) {
+    const storedRefresh = getStoredRefreshToken();
     refreshPromise = fetch(`${API_BASE}/api/auth/refresh`, {
       method: "POST",
       credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(storedRefresh ? { refreshToken: storedRefresh } : {}),
     })
       .then(async (res) => {
         if (!res.ok) {
           setAccessToken(null);
+          setStoredRefreshToken(null);
           return null;
         }
-        const data = (await res.json()) as { accessToken: string };
+        const data = (await res.json()) as {
+          accessToken: string;
+          refreshToken?: string;
+          user: User;
+        };
         setAccessToken(data.accessToken);
-        return data.accessToken;
+        if (data.refreshToken) {
+          setStoredRefreshToken(data.refreshToken);
+        }
+        return { accessToken: data.accessToken, user: data.user };
       })
       .catch(() => {
         setAccessToken(null);
@@ -54,6 +87,11 @@ async function tryRefreshToken(): Promise<string | null> {
       });
   }
   return refreshPromise;
+}
+
+async function tryRefreshToken(): Promise<string | null> {
+  const result = await performRefresh();
+  return result?.accessToken ?? null;
 }
 
 async function apiFetch(
@@ -111,8 +149,9 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     });
-    const data = await parseJson<{ accessToken: string; user: User }>(res);
+    const data = await parseJson<{ accessToken: string; refreshToken?: string; user: User }>(res);
     setAccessToken(data.accessToken);
+    if (data.refreshToken) setStoredRefreshToken(data.refreshToken);
     return data.user;
   },
 
@@ -121,33 +160,35 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     });
-    const data = await parseJson<{ accessToken: string; user: User }>(res);
+    const data = await parseJson<{ accessToken: string; refreshToken?: string; user: User }>(res);
     setAccessToken(data.accessToken);
+    if (data.refreshToken) setStoredRefreshToken(data.refreshToken);
     return data.user;
   },
 
   async refreshSession(): Promise<User | null> {
-    const res = await fetch("/api/auth/refresh", {
-      method: "POST",
-      credentials: "include",
-    });
-    if (!res.ok) {
-      setAccessToken(null);
-      return null;
-    }
-    const data = (await res.json()) as { accessToken: string; user: User };
-    setAccessToken(data.accessToken);
-    return data.user;
+    const result = await performRefresh();
+    return result?.user ?? null;
   },
 
   async logout() {
-    await apiFetch("/api/auth/logout", { method: "POST" }, false);
+    const storedRefresh = getStoredRefreshToken();
+    await apiFetch(
+      "/api/auth/logout",
+      {
+        method: "POST",
+        body: JSON.stringify(storedRefresh ? { refreshToken: storedRefresh } : {}),
+      },
+      false
+    ).catch(() => undefined);
     setAccessToken(null);
+    setStoredRefreshToken(null);
   },
 
   async logoutAll() {
-    await apiFetch("/api/auth/logout-all", { method: "POST" });
+    await apiFetch("/api/auth/logout-all", { method: "POST" }).catch(() => undefined);
     setAccessToken(null);
+    setStoredRefreshToken(null);
   },
 
   async forgotPassword(email: string): Promise<{ message: string }> {

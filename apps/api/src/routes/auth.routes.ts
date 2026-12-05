@@ -119,7 +119,7 @@ authRouter.post("/register", authRateLimiter, async (req, res) => {
   const { accessToken, rawRefresh } = await issueSession(user);
   setRefreshCookie(res, rawRefresh);
 
-  res.status(201).json({ accessToken, user });
+  res.status(201).json({ accessToken, refreshToken: rawRefresh, user });
 });
 
 authRouter.post("/login", authRateLimiter, async (req, res) => {
@@ -146,6 +146,7 @@ authRouter.post("/login", authRateLimiter, async (req, res) => {
 
   res.json({
     accessToken,
+    refreshToken: rawRefresh,
     user: { id: user.id, name: user.name, email: user.email, createdAt: user.createdAt },
   });
 });
@@ -284,7 +285,10 @@ authRouter.post("/reset-password", otpRateLimiter, async (req, res) => {
 });
 
 authRouter.post("/refresh", async (req, res) => {
-  const rawRefresh = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
+  const bodyToken =
+    typeof req.body?.refreshToken === "string" ? req.body.refreshToken.trim() : "";
+  const rawRefresh =
+    (req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined) || bodyToken || undefined;
   if (!rawRefresh) {
     res.status(401).json({ error: "Missing refresh token" });
     return;
@@ -310,11 +314,14 @@ authRouter.post("/refresh", async (req, res) => {
   const { accessToken, rawRefresh: nextRefresh } = await issueSession(record.user);
   setRefreshCookie(res, nextRefresh);
 
-  res.json({ accessToken, user: record.user });
+  res.json({ accessToken, refreshToken: nextRefresh, user: record.user });
 });
 
 authRouter.post("/logout", async (req, res) => {
-  const rawRefresh = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
+  const bodyToken =
+    typeof req.body?.refreshToken === "string" ? req.body.refreshToken.trim() : "";
+  const rawRefresh =
+    (req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined) || bodyToken || undefined;
   if (rawRefresh) {
     await prisma.refreshToken.updateMany({
       where: { tokenHash: hashToken(rawRefresh), revokedAt: null },

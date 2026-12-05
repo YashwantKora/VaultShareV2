@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Download, EyeOff, KeyRound, Lock, ShieldCheck, X } from "lucide-react";
+import { Download, Eye, EyeOff, KeyRound, Lock, ShieldCheck, X } from "lucide-react";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { api, ApiError } from "../api/client";
@@ -22,6 +22,7 @@ export function SecureViewerModal({
 }: SecureViewerModalProps) {
   const [unlockToken, setUnlockToken] = useState<string | undefined>(undefined);
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [needsPassword, setNeedsPassword] = useState(share.hasPassword);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [textPreview, setTextPreview] = useState<string | null>(null);
@@ -202,13 +203,21 @@ export function SecureViewerModal({
               <div className="relative">
                 <KeyRound className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
                 <input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter share password"
-                  className="w-full pl-9 pr-3 py-2.5 brutal-input text-sm"
+                  className="w-full pl-9 pr-11 py-2.5 brutal-input text-sm"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide share password" : "Show share password"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-[#A3E635]"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
               <button
                 type="submit"

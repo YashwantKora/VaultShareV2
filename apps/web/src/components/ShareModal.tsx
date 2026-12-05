@@ -4,6 +4,7 @@ import {
   Clock,
   Download,
   Eye,
+  EyeOff,
   KeyRound,
   Mail,
   Send,
@@ -32,6 +33,7 @@ export function ShareModal({ file, onClose, onShared }: ShareModalProps) {
   );
   const [customDateTime, setCustomDateTime] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -136,10 +138,10 @@ export function ShareModal({ file, onClose, onShared }: ShareModalProps) {
                 className="w-full pl-9 pr-3 py-2.5 brutal-input text-sm"
               />
             </div>
-            <p className="mt-1.5 text-[11px] font-mono text-zinc-400 flex items-center gap-1.5">
+            {/* <p className="mt-1.5 text-[11px] font-mono text-zinc-400 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-[#A3E635] shrink-0" />
               Anti-enumeration enabled: user directory is hidden. Enter the exact email of a registered VaultShare account.
-            </p>
+            </p> */}
           </div>
 
           <div className="grid sm:grid-cols-2 gap-4">
@@ -151,11 +153,10 @@ export function ShareModal({ file, onClose, onShared }: ShareModalProps) {
                 <button
                   type="button"
                   onClick={() => setPermission("VIEW")}
-                  className={`p-2.5 text-xs font-mono font-bold uppercase brutal-btn flex items-center justify-center gap-1.5 ${
-                    permission === "VIEW"
-                      ? "bg-[#A3E635] text-[#09090B] border-[#09090B]"
-                      : "bg-[#1B1B24] text-zinc-300"
-                  }`}
+                  className={`p-2.5 text-xs font-mono font-bold uppercase brutal-btn flex items-center justify-center gap-1.5 ${permission === "VIEW"
+                    ? "bg-[#A3E635] text-[#09090B] border-[#09090B]"
+                    : "bg-[#1B1B24] text-zinc-300"
+                    }`}
                 >
                   <Eye className="w-4 h-4" />
                   View Only
@@ -163,11 +164,10 @@ export function ShareModal({ file, onClose, onShared }: ShareModalProps) {
                 <button
                   type="button"
                   onClick={() => setPermission("DOWNLOAD")}
-                  className={`p-2.5 text-xs font-mono font-bold uppercase brutal-btn flex items-center justify-center gap-1.5 ${
-                    permission === "DOWNLOAD"
-                      ? "bg-[#FACC15] text-[#09090B] border-[#09090B]"
-                      : "bg-[#1B1B24] text-zinc-300"
-                  }`}
+                  className={`p-2.5 text-xs font-mono font-bold uppercase brutal-btn flex items-center justify-center gap-1.5 ${permission === "DOWNLOAD"
+                    ? "bg-[#FACC15] text-[#09090B] border-[#09090B]"
+                    : "bg-[#1B1B24] text-zinc-300"
+                    }`}
                 >
                   <Download className="w-4 h-4" />
                   Download
@@ -214,18 +214,26 @@ export function ShareModal({ file, onClose, onShared }: ShareModalProps) {
 
           <div>
             <label className="block text-xs font-mono uppercase tracking-wider text-zinc-300 mb-1.5">
-              4. Optional Share Password (Argon2id Protected)
+              4. Share Password
             </label>
             <div className="relative">
               <KeyRound className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 minLength={4}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Leave blank for registered-user check only (min 4 chars if set)"
-                className="w-full pl-9 pr-3 py-2.5 brutal-input text-sm"
+                placeholder="Optional"
+                className="w-full pl-9 pr-11 py-2.5 brutal-input text-sm"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide share password" : "Show share password"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-[#A3E635]"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 

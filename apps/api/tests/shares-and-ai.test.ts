@@ -8,6 +8,7 @@ import { signAccessToken, signShareUnlockToken } from "../src/auth/tokens.js";
 import { env } from "../src/config/env.js";
 import { encryptBuffer } from "../src/crypto/envelope.js";
 import { hashSecret, verifySecret } from "../src/crypto/passwords.js";
+import { sendPasswordResetOtpEmail } from "../src/services/email.js";
 
 const mockState = vi.hoisted(() => ({
   share: null as Record<string, unknown> | null,
@@ -21,7 +22,19 @@ const mockState = vi.hoisted(() => ({
     usedAt: Date | null;
   } | null,
   refreshRevokedAll: false,
+  lastSentOtp: null as { to: string; otp: string } | null,
 }));
+
+vi.mock("../src/services/email.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/services/email.js")>();
+  return {
+    ...actual,
+    sendPasswordResetOtpEmail: vi.fn(async (params: { to: string; name: string; otp: string }) => {
+      mockState.lastSentOtp = { to: params.to, otp: params.otp };
+      return { delivered: true, mode: "dev-console" as const };
+    }),
+  };
+});
 
 vi.mock("../src/db/prisma.js", () => ({
   prisma: {
@@ -184,6 +197,7 @@ describe("Share Access Enforcement, Security Hardening & VaultAware", () => {
     const enc = encryptBuffer(plain, env.fileMasterKeyBuffer);
     mockState.refreshRevokedAll = false;
     mockState.otpRecord = null;
+    mockState.lastSentOtp = null;
     mockState.user = {
       id: recipientId,
       email: "bob@university.edu",
@@ -310,8 +324,8 @@ describe("Share Access Enforcement, Security Hardening & VaultAware", () => {
       body: { email: "nonexistent@university.edu" },
     });
     expect(unknownRes.status).toBe(200);
+    expect(mockState.lastSentOtp).toBeNull();
 
-    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const knownRes = await injectRequest(app, {
       method: "POST",
       url: "/api/auth/forgot-password",
@@ -319,12 +333,10 @@ describe("Share Access Enforcement, Security Hardening & VaultAware", () => {
     });
     expect(knownRes.status).toBe(200);
     expect(knownRes.json.message).toBe(unknownRes.json.message);
-
-    const logCall = logSpy.mock.calls.find((c) => String(c[0]).includes("Password reset OTP"));
-    const otpMatch = String(logCall?.[0] ?? "").match(/\b(\d{6})\b/);
-    logSpy.mockRestore();
-    expect(otpMatch).not.toBeNull();
-    const otp = otpMatch![1];
+    expect(mockState.lastSentOtp).not.toBeNull();
+    expect(mockState.lastSentOtp!.otp).toMatch(/^\d{6}$/);
+    expect(sendPasswordResetOtpEmail).toHaveBeenCalledTimes(1);
+    const otp = mockState.lastSentOtp!.otp;
 
     const badOtpRes = await injectRequest(app, {
       method: "POST",

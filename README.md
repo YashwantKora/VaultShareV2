@@ -5,7 +5,7 @@ AI-powered secure file-sharing web application built with **React + Vite + TypeS
 ## Security & Cryptography Architecture
 
 - **Password Hashing:** `Argon2id` (`@node-rs/argon2`) for registered user passwords, OTP reset codes, and optional per-share passwords.
-- **Password Reset (OTP):** 6-digit single-use OTP (`10m` expiry, max 5 attempts) dispatched via Resend HTTPS API (`RESEND_API_KEY`) with dev console fallback; resets revoke all active refresh sessions.
+- **Password Reset (OTP):** 6-digit single-use OTP (`10m` expiry, max 5 attempts) dispatched via Brevo HTTPS API (`BREVO_API_KEY` + `BREVO_SENDER_EMAIL`) or Resend (`RESEND_API_KEY`), with dev console fallback; resets revoke all active refresh sessions.
 - **Session Management:** Short-lived JWT access tokens (`15m`) + rotating `HttpOnly` refresh cookies (`7d`) backed by SHA-256 token hashes in PostgreSQL, plus **Sign Out All Devices** (`POST /api/auth/logout-all`).
 - **Anti-Enumeration & Transport Hardening:** No public user directory listing (share by exact registered email), rate limiting on auth/OTP/share-unlock endpoints, strict `CLIENT_ORIGIN` CORS, magic-byte file signature verification, and `Content-Security-Policy: default-src 'none'; sandbox` on streamed files.
 - **Encryption at Rest:** **AES-256-GCM Envelope Encryption** (`node:crypto`). Each uploaded file receives a unique 256-bit Data Encryption Key (DEK) and 96-bit IV. Ciphertext is verified with a 128-bit GCM auth tag, and the DEK is wrapped using `FILE_MASTER_KEY`.

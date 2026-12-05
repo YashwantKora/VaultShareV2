@@ -165,7 +165,7 @@ export function App() {
                 VAULT<span className="text-[#A3E635]">SHARE</span>
               </div>
               <div className="text-[11px] font-mono text-zinc-400">
-                AES-256-GCM • {geminiConfigured ? "GEMINI 3.8 FLASH ACTIVE" : "LOCAL SCANNER MODE"}
+                {/* AES-256-GCM • {geminiConfigured ? "GEMINI 3.8 FLASH ACTIVE" : "LOCAL SCANNER MODE"} */}
               </div>
             </div>
           </div>
@@ -272,11 +272,10 @@ export function App() {
           <button
             type="button"
             onClick={() => setTab("vault")}
-            className={`px-4 py-2.5 text-xs font-mono font-bold uppercase brutal-btn flex items-center gap-2 ${
-              tab === "vault"
+            className={`px-4 py-2.5 text-xs font-mono font-bold uppercase brutal-btn flex items-center gap-2 ${tab === "vault"
                 ? "bg-[#A3E635] text-[#09090B] border-[#09090B]"
                 : "bg-[#13131A] text-zinc-300"
-            }`}
+              }`}
           >
             <FolderLock className="w-4 h-4" />
             My Vault ({files.length})
@@ -284,11 +283,10 @@ export function App() {
           <button
             type="button"
             onClick={() => setTab("sent")}
-            className={`px-4 py-2.5 text-xs font-mono font-bold uppercase brutal-btn flex items-center gap-2 ${
-              tab === "sent"
+            className={`px-4 py-2.5 text-xs font-mono font-bold uppercase brutal-btn flex items-center gap-2 ${tab === "sent"
                 ? "bg-[#FACC15] text-[#09090B] border-[#09090B]"
                 : "bg-[#13131A] text-zinc-300"
-            }`}
+              }`}
           >
             <Send className="w-4 h-4" />
             Sent Shares ({sentShares.length})
@@ -296,11 +294,10 @@ export function App() {
           <button
             type="button"
             onClick={() => setTab("received")}
-            className={`px-4 py-2.5 text-xs font-mono font-bold uppercase brutal-btn flex items-center gap-2 ${
-              tab === "received"
+            className={`px-4 py-2.5 text-xs font-mono font-bold uppercase brutal-btn flex items-center gap-2 ${tab === "received"
                 ? "bg-[#38BDF8] text-[#09090B] border-[#09090B]"
                 : "bg-[#13131A] text-zinc-300"
-            }`}
+              }`}
           >
             <Inbox className="w-4 h-4" />
             Shared With Me ({receivedShares.length})

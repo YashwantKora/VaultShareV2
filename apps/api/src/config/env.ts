@@ -21,6 +21,9 @@ const envSchema = z.object({
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, "FILE_MASTER_KEY must be a 64-character hex string (32 bytes)"),
   GEMINI_API_KEY: z.string().optional().default(""),
+  BREVO_API_KEY: z.string().optional().default(""),
+  BREVO_SENDER_EMAIL: z.string().optional().default(""),
+  BREVO_SENDER_NAME: z.string().optional().default("VaultShare Security"),
   RESEND_API_KEY: z.string().optional().default(""),
   RESEND_FROM_EMAIL: z
     .string()
@@ -39,6 +42,9 @@ if (!parsed.success) {
 export const env = {
   ...parsed.data,
   hasGeminiKey: parsed.data.GEMINI_API_KEY.trim().length > 0,
+  hasBrevoKey:
+    parsed.data.BREVO_API_KEY.trim().length > 0 &&
+    parsed.data.BREVO_SENDER_EMAIL.trim().length > 0,
   hasResendKey: parsed.data.RESEND_API_KEY.trim().length > 0,
   fileMasterKeyBuffer: Buffer.from(parsed.data.FILE_MASTER_KEY, "hex"),
   storageDir:
