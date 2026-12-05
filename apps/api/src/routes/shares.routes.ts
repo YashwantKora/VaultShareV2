@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { signShareUnlockToken, verifyShareUnlockToken } from "../auth/tokens.js";
 import { env } from "../config/env.js";
@@ -7,8 +8,25 @@ import { decryptBuffer } from "../crypto/envelope.js";
 import { hashSecret, verifySecret } from "../crypto/passwords.js";
 import { prisma } from "../db/prisma.js";
 import { requireAuth } from "../middleware/auth.js";
+import { buildContentDisposition } from "../utils/fileTypes.js";
 
 export const sharesRouter = Router();
+
+const createShareLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many shares created recently. Please slow down." },
+});
+
+const unlockShareLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many incorrect unlock attempts. Try again later." },
+});
 
 const createShareSchema = z.object({
   fileId: z.string().uuid(),
@@ -26,7 +44,7 @@ function computeShareStatus(share: { revokedAt: Date | null; expiresAt: Date }) 
   return "ACTIVE";
 }
 
-sharesRouter.post("/", requireAuth, async (req, res) => {
+sharesRouter.post("/", requireAuth, createShareLimiter, async (req, res) => {
   const parsed = createShareSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid share payload" });
@@ -243,7 +261,7 @@ sharesRouter.patch("/:id/revoke", requireAuth, async (req, res) => {
   });
 });
 
-sharesRouter.post("/:id/unlock", requireAuth, async (req, res) => {
+sharesRouter.post("/:id/unlock", requireAuth, unlockShareLimiter, async (req, res) => {
   const shareId = String(req.params.id);
   const password = typeof req.body?.password === "string" ? req.body.password : "";
 
@@ -398,10 +416,8 @@ sharesRouter.get("/:id/content", requireAuth, async (req, res) => {
 
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
   res.setHeader("Content-Type", share.file.mimeType);
-  res.setHeader(
-    "Content-Disposition",
-    `${mode === "download" ? "attachment" : "inline"}; filename="${encodeURIComponent(share.file.originalName)}"`
-  );
+  res.setHeader("Content-Disposition", buildContentDisposition(mode, share.file.originalName));
   res.send(plain);
 });

@@ -1,18 +1,18 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   AlertTriangle,
-  CheckCircle2,
   Clock,
   Download,
   Eye,
   KeyRound,
-  Search,
+  Mail,
   Send,
+  ShieldCheck,
   Sparkles,
   X,
 } from "lucide-react";
 import { api, ApiError } from "../api/client";
-import type { SharePermission, User, VaultFile } from "../types";
+import type { SharePermission, VaultFile } from "../types";
 import { RiskBadge } from "./Badges";
 
 interface ShareModalProps {
@@ -23,9 +23,7 @@ interface ShareModalProps {
 
 export function ShareModal({ file, onClose, onShared }: ShareModalProps) {
   const scan = file.aiScan;
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<User[]>([]);
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [recipientEmail, setRecipientEmail] = useState("");
   const [permission, setPermission] = useState<SharePermission>(
     scan?.recommendedPermission ?? "VIEW"
   );
@@ -37,26 +35,11 @@ export function ShareModal({ file, onClose, onShared }: ShareModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    const timer = setTimeout(async () => {
-      try {
-        const users = await api.searchUsers(query);
-        if (active) setResults(users);
-      } catch {
-        if (active) setResults([]);
-      }
-    }, 180);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [query]);
-
   async function handleShare(e: FormEvent) {
     e.preventDefault();
-    if (!selectedUser) {
-      setError("Please select a registered recipient.");
+    const cleanEmail = recipientEmail.trim().toLowerCase();
+    if (!cleanEmail) {
+      setError("Please enter a registered recipient email address.");
       return;
     }
 
@@ -65,7 +48,7 @@ export function ShareModal({ file, onClose, onShared }: ShareModalProps) {
     try {
       await api.createShare({
         fileId: file.id,
-        recipientId: selectedUser.id,
+        recipientEmail: cleanEmail,
         permission,
         ...(expiryPreset === "custom"
           ? { expiresAt: new Date(customDateTime).toISOString() }
@@ -140,58 +123,23 @@ export function ShareModal({ file, onClose, onShared }: ShareModalProps) {
         <form onSubmit={handleShare} className="space-y-5">
           <div>
             <label className="block text-xs font-mono uppercase tracking-wider text-zinc-300 mb-1.5">
-              1. Registered Recipient
+              1. Registered Recipient Email
             </label>
-            {selectedUser ? (
-              <div className="flex items-center justify-between p-3 border-2 border-[#A3E635] bg-[#A3E635]/10">
-                <div>
-                  <div className="font-bold text-sm flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#A3E635]" />
-                    {selectedUser.name}
-                  </div>
-                  <div className="text-xs font-mono text-zinc-400">{selectedUser.email}</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedUser(null)}
-                  className="px-2.5 py-1 text-xs font-mono uppercase bg-[#1B1B24] brutal-btn"
-                >
-                  Change
-                </button>
-              </div>
-            ) : (
-              <div>
-                <div className="relative">
-                  <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
-                  <input
-                    type="text"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search registered user by name or email..."
-                    className="w-full pl-9 pr-3 py-2.5 brutal-input text-sm"
-                  />
-                </div>
-                <div className="mt-2 max-h-36 overflow-y-auto border-2 border-zinc-700 bg-[#09090B] divide-y divide-zinc-800">
-                  {results.length === 0 ? (
-                    <div className="p-3 text-xs font-mono text-zinc-500">
-                      No other registered users matched. Register a second account to test sharing.
-                    </div>
-                  ) : (
-                    results.map((u) => (
-                      <button
-                        key={u.id}
-                        type="button"
-                        onClick={() => setSelectedUser(u)}
-                        className="w-full text-left px-3 py-2 hover:bg-[#1B1B24] flex items-center justify-between"
-                      >
-                        <span className="text-sm font-semibold">{u.name}</span>
-                        <span className="text-xs font-mono text-zinc-400">{u.email}</span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
+            <div className="relative">
+              <Mail className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
+              <input
+                type="email"
+                required
+                value={recipientEmail}
+                onChange={(e) => setRecipientEmail(e.target.value)}
+                placeholder="recipient@domain.com"
+                className="w-full pl-9 pr-3 py-2.5 brutal-input text-sm"
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] font-mono text-zinc-400 flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#A3E635] shrink-0" />
+              Anti-enumeration enabled: user directory is hidden. Enter the exact email of a registered VaultShare account.
+            </p>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-4">

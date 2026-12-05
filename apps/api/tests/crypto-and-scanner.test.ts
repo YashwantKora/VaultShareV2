@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { decryptBuffer, encryptBuffer } from "../src/crypto/envelope.js";
 import { hashSecret, verifySecret } from "../src/crypto/passwords.js";
 import { runDeterministicScan } from "../src/ai/localScanner.js";
+import { verifyMagicBytes } from "../src/utils/fileTypes.js";
 
 describe("AES-256-GCM Envelope Encryption", () => {
   const masterKey = crypto.randomBytes(32);
@@ -74,5 +75,19 @@ describe("VaultScan Deterministic Scanner", () => {
     expect(report.riskLevel).toBe("LOW");
     expect(report.recommendedPermission).toBe("DOWNLOAD");
     expect(report.findings).toHaveLength(0);
+  });
+});
+
+describe("File Magic-Byte Validation", () => {
+  it("accepts valid PDF and PNG signatures and rejects disguised binaries", () => {
+    expect(verifyMagicBytes(Buffer.from("%PDF-1.7\n...", "ascii"), ".pdf")).toBe(true);
+    expect(verifyMagicBytes(Buffer.from("MZ\x90\x00exe-payload", "binary"), ".pdf")).toBe(false);
+
+    const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+    expect(verifyMagicBytes(pngHeader, ".png")).toBe(true);
+    expect(verifyMagicBytes(Buffer.from("<script>alert(1)</script>"), ".png")).toBe(false);
+
+    expect(verifyMagicBytes(Buffer.from("hello world", "utf8"), ".txt")).toBe(true);
+    expect(verifyMagicBytes(Buffer.from([0x4d, 0x5a, 0x00, 0x01]), ".txt")).toBe(false);
   });
 });

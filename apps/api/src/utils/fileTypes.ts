@@ -61,6 +61,71 @@ export function resolveSupportedFile(originalName: string, uploadedMime: string)
 }
 
 /**
+ * Validates actual file magic bytes / UTF-8 integrity against the declared extension
+ * to block disguised binaries or executables renamed with safe extensions.
+ */
+export function verifyMagicBytes(buffer: Buffer, ext: string): boolean {
+  if (buffer.length === 0) return false;
+
+  if (ext === ".pdf") {
+    return buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+  }
+
+  if (ext === ".docx") {
+    if (buffer.length < 4) return false;
+    const isPkZip =
+      buffer[0] === 0x50 &&
+      buffer[1] === 0x4b &&
+      ((buffer[2] === 0x03 && buffer[3] === 0x04) ||
+        (buffer[2] === 0x05 && buffer[3] === 0x06));
+    return isPkZip;
+  }
+
+  if (ext === ".png") {
+    const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    return buffer.length >= sig.length && sig.every((b, idx) => buffer[idx] === b);
+  }
+
+  if (ext === ".jpg" || ext === ".jpeg") {
+    return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+
+  if (ext === ".webp") {
+    return (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+      buffer.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  }
+
+  if (TEXT_EXTENSIONS.has(ext)) {
+    const sample = buffer.subarray(0, 8192);
+    if (sample.includes(0x00)) {
+      return false;
+    }
+    try {
+      new TextDecoder("utf-8", { fatal: true }).decode(sample);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}
+
+/** Builds a safe Content-Disposition header value without header injection risks. */
+export function buildContentDisposition(mode: "view" | "download", originalName: string): string {
+  const dispositionType = mode === "download" ? "attachment" : "inline";
+  const asciiFallback = originalName
+    .replace(/[\r\n"\\;/]/g, "_")
+    .replace(/[^\x20-\x7e]/g, "_")
+    .slice(0, 120) || "file";
+  const utf8Encoded = encodeURIComponent(originalName);
+  return `${dispositionType}; filename="${asciiFallback}"; filename*=UTF-8''${utf8Encoded}`;
+}
+
+/**
  * Extracts readable UTF-8 text from text, DOCX, and PDF buffers for local scanning
  * and fallback brief generation. Images return empty text (handled multimodally by Gemini).
  */

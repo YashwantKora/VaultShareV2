@@ -11,9 +11,11 @@ import { decryptBuffer, encryptBuffer } from "../crypto/envelope.js";
 import { prisma } from "../db/prisma.js";
 import { requireAuth } from "../middleware/auth.js";
 import {
+  buildContentDisposition,
   extractReadableText,
   MAX_FILE_SIZE_BYTES,
   resolveSupportedFile,
+  verifyMagicBytes,
 } from "../utils/fileTypes.js";
 
 export const filesRouter = Router();
@@ -34,6 +36,13 @@ filesRouter.post("/", requireAuth, upload.single("file"), async (req, res) => {
     res.status(400).json({
       error:
         "Unsupported file type. Supported: PDF, DOCX, TXT/MD/CSV/JSON/Code, and PNG/JPG/WEBP images.",
+    });
+    return;
+  }
+
+  if (!verifyMagicBytes(req.file.buffer, resolved.ext)) {
+    res.status(400).json({
+      error: "File content failed signature verification for the declared file type.",
     });
     return;
   }
@@ -223,11 +232,9 @@ filesRouter.get("/:id/content", requireAuth, async (req, res) => {
   const mode = req.query.mode === "download" ? "download" : "view";
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
   res.setHeader("Content-Type", file.mimeType);
-  res.setHeader(
-    "Content-Disposition",
-    `${mode === "download" ? "attachment" : "inline"}; filename="${encodeURIComponent(file.originalName)}"`
-  );
+  res.setHeader("Content-Disposition", buildContentDisposition(mode, file.originalName));
   res.send(plain);
 });
 

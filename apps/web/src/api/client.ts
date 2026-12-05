@@ -145,10 +145,29 @@ export const api = {
     setAccessToken(null);
   },
 
-  async searchUsers(q: string): Promise<User[]> {
-    const res = await apiFetch(`/api/users/search?q=${encodeURIComponent(q)}`);
-    const data = await parseJson<{ users: User[] }>(res);
-    return data.users;
+  async logoutAll() {
+    await apiFetch("/api/auth/logout-all", { method: "POST" });
+    setAccessToken(null);
+  },
+
+  async forgotPassword(email: string): Promise<{ message: string }> {
+    const res = await apiFetch("/api/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+    return parseJson<{ message: string }>(res);
+  },
+
+  async resetPassword(payload: {
+    email: string;
+    otp: string;
+    newPassword: string;
+  }): Promise<{ ok: boolean; message: string }> {
+    const res = await apiFetch("/api/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    return parseJson<{ ok: boolean; message: string }>(res);
   },
 
   async listFiles(): Promise<VaultFile[]> {

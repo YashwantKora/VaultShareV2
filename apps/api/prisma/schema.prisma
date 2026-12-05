@@ -38,11 +38,12 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  refreshTokens  RefreshToken[]
-  ownedFiles     FileObject[]   @relation("OwnedFiles")
-  sentShares     Share[]        @relation("SentShares")
-  receivedShares Share[]        @relation("ReceivedShares")
-  auditLogs      AuditLog[]     @relation("AuditActor")
+  refreshTokens     RefreshToken[]
+  passwordResetOtps PasswordResetOtp[]
+  ownedFiles        FileObject[]       @relation("OwnedFiles")
+  sentShares        Share[]            @relation("SentShares")
+  receivedShares    Share[]            @relation("ReceivedShares")
+  auditLogs         AuditLog[]         @relation("AuditActor")
 }
 
 model RefreshToken {
@@ -56,6 +57,20 @@ model RefreshToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model PasswordResetOtp {
+  id        String    @id @default(uuid())
+  userId    String
+  otpHash   String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model FileObject {

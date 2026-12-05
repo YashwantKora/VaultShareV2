@@ -5,30 +5,37 @@ import helmet from "helmet";
 import multer from "multer";
 import { env } from "./config/env.js";
 import { aiRouter } from "./routes/ai.routes.js";
-import { authRouter, usersRouter } from "./routes/auth.routes.js";
+import { authRouter } from "./routes/auth.routes.js";
 import { filesRouter } from "./routes/files.routes.js";
 import { sharesRouter } from "./routes/shares.routes.js";
 
 export function createApp() {
   const app = express();
+  app.set("trust proxy", 1);
 
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: "cross-origin" },
     })
   );
-  const configuredOrigins = env.CLIENT_ORIGIN.split(",").map((o) => o.trim());
+  const configuredOrigins = env.CLIENT_ORIGIN.split(",")
+    .map((o) => o.trim().replace(/\/$/, ""))
+    .filter(Boolean);
 
   app.use(
     cors({
       origin: (origin, callback) => {
         if (!origin) return callback(null, true);
+        const normalized = origin.replace(/\/$/, "");
+        const isDevLocal =
+          env.NODE_ENV !== "production" &&
+          (normalized.startsWith("http://localhost:") ||
+            normalized.startsWith("http://127.0.0.1:"));
+
         const isAllowed =
-          configuredOrigins.includes(origin) ||
+          configuredOrigins.includes(normalized) ||
           configuredOrigins.includes("*") ||
-          origin.endsWith(".vercel.app") ||
-          origin.includes("localhost") ||
-          origin.includes("127.0.0.1");
+          isDevLocal;
 
         if (isAllowed) {
           return callback(null, true);
@@ -50,7 +57,6 @@ export function createApp() {
   });
 
   app.use("/api/auth", authRouter);
-  app.use("/api/users", usersRouter);
   app.use("/api/files", filesRouter);
   app.use("/api/shares", sharesRouter);
   app.use("/api/ai", aiRouter);
@@ -62,6 +68,11 @@ export function createApp() {
         return;
       }
       res.status(400).json({ error: err.message });
+      return;
+    }
+
+    if (err instanceof Error && err.message.startsWith("CORS blocked")) {
+      res.status(403).json({ error: err.message });
       return;
     }
 

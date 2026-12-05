@@ -125,6 +125,14 @@ export function App() {
     setReceivedShares([]);
   }
 
+  async function handleLogoutAll() {
+    await api.logoutAll();
+    setUser(null);
+    setFiles([]);
+    setSentShares([]);
+    setReceivedShares([]);
+  }
+
   if (booting) {
     return (
       <div className="min-h-screen flex items-center justify-center font-mono text-sm text-[#A3E635]">
@@ -187,6 +195,15 @@ export function App() {
             >
               <LogOut className="w-3.5 h-3.5" />
               Logout
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLogoutAll}
+              title="Revoke all active sessions on all devices"
+              className="px-3 py-2 text-xs font-mono font-bold uppercase bg-[#1B1B24] text-[#FB7185] border-2 border-[#FB7185] brutal-btn"
+            >
+              Sign Out All
             </button>
           </div>
         </div>

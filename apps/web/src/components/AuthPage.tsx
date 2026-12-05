@@ -1,26 +1,53 @@
 import { useState, type FormEvent } from "react";
-import { Lock, ShieldCheck, KeyRound, EyeOff } from "lucide-react";
+import { ArrowLeft, EyeOff, KeyRound, Lock, MailCheck, ShieldCheck } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import type { User } from "../types";
 
+type AuthMode = "login" | "register" | "forgot" | "reset";
+
 export function AuthPage({ onAuth }: { onAuth: (user: User) => void }) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<AuthMode>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  function switchMode(next: AuthMode) {
+    setMode(next);
+    setError(null);
+    setNotice(null);
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     setLoading(true);
     try {
-      const user =
-        mode === "register"
-          ? await api.register({ name, email, password })
-          : await api.login({ email, password });
-      onAuth(user);
+      if (mode === "register") {
+        const user = await api.register({ name, email, password });
+        onAuth(user);
+      } else if (mode === "login") {
+        const user = await api.login({ email, password });
+        onAuth(user);
+      } else if (mode === "forgot") {
+        const res = await api.forgotPassword(email);
+        setNotice(res.message);
+        setOtp("");
+        setNewPassword("");
+        setMode("reset");
+      } else {
+        const res = await api.resetPassword({ email, otp, newPassword });
+        setNotice(res.message);
+        setPassword("");
+        setOtp("");
+        setNewPassword("");
+        setMode("login");
+      }
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -84,45 +111,63 @@ export function AuthPage({ onAuth }: { onAuth: (user: User) => void }) {
         </div>
 
         <div className="brutal-card p-7 flex flex-col justify-center">
-          <div className="flex gap-2 mb-6">
+          {(mode === "login" || mode === "register") ? (
+            <div className="flex gap-2 mb-6">
+              <button
+                type="button"
+                onClick={() => switchMode("login")}
+                className={`flex-1 py-2.5 font-bold uppercase text-sm tracking-wider brutal-btn ${
+                  mode === "login"
+                    ? "bg-[#A3E635] text-[#09090B] border-[#09090B]"
+                    : "bg-[#1B1B24] text-zinc-300"
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode("register")}
+                className={`flex-1 py-2.5 font-bold uppercase text-sm tracking-wider brutal-btn ${
+                  mode === "register"
+                    ? "bg-[#A3E635] text-[#09090B] border-[#09090B]"
+                    : "bg-[#1B1B24] text-zinc-300"
+                }`}
+              >
+                Register
+              </button>
+            </div>
+          ) : (
             <button
               type="button"
-              onClick={() => {
-                setMode("login");
-                setError(null);
-              }}
-              className={`flex-1 py-2.5 font-bold uppercase text-sm tracking-wider brutal-btn ${
-                mode === "login"
-                  ? "bg-[#A3E635] text-[#09090B] border-[#09090B]"
-                  : "bg-[#1B1B24] text-zinc-300"
-              }`}
+              onClick={() => switchMode("login")}
+              className="self-start mb-5 px-3 py-1.5 text-xs font-mono font-bold uppercase bg-[#1B1B24] text-zinc-200 brutal-btn flex items-center gap-1.5"
             >
-              Sign In
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back to Sign In
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("register");
-                setError(null);
-              }}
-              className={`flex-1 py-2.5 font-bold uppercase text-sm tracking-wider brutal-btn ${
-                mode === "register"
-                  ? "bg-[#A3E635] text-[#09090B] border-[#09090B]"
-                  : "bg-[#1B1B24] text-zinc-300"
-              }`}
-            >
-              Register
-            </button>
-          </div>
+          )}
 
           <h2 className="text-2xl font-bold mb-1">
-            {mode === "login" ? "Unlock Your Vault" : "Create Registered Account"}
+            {mode === "login" && "Unlock Your Vault"}
+            {mode === "register" && "Create Registered Account"}
+            {mode === "forgot" && "Reset Password via OTP"}
+            {mode === "reset" && "Verify OTP & Set Password"}
           </h2>
           <p className="text-zinc-400 text-sm mb-6">
-            {mode === "login"
-              ? "Access encrypted files, manage shares, and audit activity."
-              : "Only registered users can send or open VaultShare files."}
+            {mode === "login" && "Access encrypted files, manage shares, and audit activity."}
+            {mode === "register" && "Only registered users can send or open VaultShare files."}
+            {mode === "forgot" &&
+              "Enter your account email. We'll send a single-use 6-digit verification code valid for 10 minutes."}
+            {mode === "reset" &&
+              "Enter the 6-digit code from your email and choose a strong new password."}
           </p>
+
+          {notice && (
+            <div className="mb-4 p-3 border-2 border-[#A3E635] bg-[#A3E635]/15 text-[#A3E635] text-sm font-mono font-semibold flex items-start gap-2">
+              <MailCheck className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{notice}</span>
+            </div>
+          )}
 
           {error && (
             <div className="mb-4 p-3 border-2 border-[#FB7185] bg-[#FB7185]/15 text-[#FB7185] text-sm font-mono font-semibold">
@@ -162,20 +207,68 @@ export function AuthPage({ onAuth }: { onAuth: (user: User) => void }) {
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-mono uppercase tracking-wider text-zinc-300 mb-1.5">
-                Password
-              </label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
-                className="w-full px-3.5 py-2.5 brutal-input text-sm"
-              />
-            </div>
+            {(mode === "login" || mode === "register") && (
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-mono uppercase tracking-wider text-zinc-300">
+                    Password
+                  </label>
+                  {mode === "login" && (
+                    <button
+                      type="button"
+                      onClick={() => switchMode("forgot")}
+                      className="text-xs font-mono text-[#38BDF8] hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimum 8 characters"
+                  className="w-full px-3.5 py-2.5 brutal-input text-sm"
+                />
+              </div>
+            )}
+
+            {mode === "reset" && (
+              <>
+                <div>
+                  <label className="block text-xs font-mono uppercase tracking-wider text-zinc-300 mb-1.5">
+                    6-Digit Verification Code (OTP)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="123456"
+                    className="w-full px-3.5 py-2.5 brutal-input text-sm font-mono tracking-[0.35em]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono uppercase tracking-wider text-zinc-300 mb-1.5">
+                    New Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Minimum 8 characters"
+                    className="w-full px-3.5 py-2.5 brutal-input text-sm"
+                  />
+                </div>
+              </>
+            )}
 
             <button
               type="submit"
@@ -186,8 +279,22 @@ export function AuthPage({ onAuth }: { onAuth: (user: User) => void }) {
                 ? "Processing..."
                 : mode === "login"
                 ? "Enter Vault ->"
-                : "Create Vault Account ->"}
+                : mode === "register"
+                ? "Create Vault Account ->"
+                : mode === "forgot"
+                ? "Send Reset OTP ->"
+                : "Verify OTP & Reset Password ->"}
             </button>
+
+            {mode === "reset" && (
+              <button
+                type="button"
+                onClick={() => switchMode("forgot")}
+                className="w-full py-2 text-xs font-mono text-zinc-400 hover:text-zinc-200"
+              >
+                Need a fresh OTP? Request another code
+              </button>
+            )}
           </form>
         </div>
       </div>
