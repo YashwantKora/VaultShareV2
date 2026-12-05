@@ -53,8 +53,8 @@ export function AuthPage({ onAuth }: { onAuth: (user: User) => void }) {
         err instanceof ApiError
           ? err.message
           : err instanceof Error
-          ? err.message
-          : "Authentication failed"
+            ? err.message
+            : "Authentication failed"
       );
     } finally {
       setLoading(false);
@@ -80,7 +80,7 @@ export function AuthPage({ onAuth }: { onAuth: (user: User) => void }) {
           </div>
 
           <div className="space-y-3 text-sm font-mono">
-            <div className="border-2 border-zinc-700 bg-[#09090B] p-3 flex items-start gap-3">
+            {/* <div className="border-2 border-zinc-700 bg-[#09090B] p-3 flex items-start gap-3">
               <Lock className="w-4 h-4 text-[#A3E635] shrink-0 mt-0.5" />
               <div>
                 <div className="font-bold text-zinc-100">AES-256-GCM ENVELOPE CRYPTO</div>
@@ -88,8 +88,8 @@ export function AuthPage({ onAuth }: { onAuth: (user: User) => void }) {
                   Unique 256-bit DEK per file with AEAD tamper verification.
                 </div>
               </div>
-            </div>
-            <div className="border-2 border-zinc-700 bg-[#09090B] p-3 flex items-start gap-3">
+            </div> */}
+            {/* <div className="border-2 border-zinc-700 bg-[#09090B] p-3 flex items-start gap-3">
               <KeyRound className="w-4 h-4 text-[#FACC15] shrink-0 mt-0.5" />
               <div>
                 <div className="font-bold text-zinc-100">ARGON2ID + HTTPONLY ROTATION</div>
@@ -97,8 +97,8 @@ export function AuthPage({ onAuth }: { onAuth: (user: User) => void }) {
                   Memory-hard password hashing & revocable refresh sessions.
                 </div>
               </div>
-            </div>
-            <div className="border-2 border-zinc-700 bg-[#09090B] p-3 flex items-start gap-3">
+            </div> */}
+            {/* <div className="border-2 border-zinc-700 bg-[#09090B] p-3 flex items-start gap-3">
               <EyeOff className="w-4 h-4 text-[#38BDF8] shrink-0 mt-0.5" />
               <div>
                 <div className="font-bold text-zinc-100">VAULTSCAN • VAULTBRIEF • VAULTAWARE</div>
@@ -106,7 +106,7 @@ export function AuthPage({ onAuth }: { onAuth: (user: User) => void }) {
                   Sensitivity detection, concise briefs & security guidance.
                 </div>
               </div>
-            </div>
+            </div> */}
           </div>
         </div>
 
@@ -116,22 +116,20 @@ export function AuthPage({ onAuth }: { onAuth: (user: User) => void }) {
               <button
                 type="button"
                 onClick={() => switchMode("login")}
-                className={`flex-1 py-2.5 font-bold uppercase text-sm tracking-wider brutal-btn ${
-                  mode === "login"
-                    ? "bg-[#A3E635] text-[#09090B] border-[#09090B]"
-                    : "bg-[#1B1B24] text-zinc-300"
-                }`}
+                className={`flex-1 py-2.5 font-bold uppercase text-sm tracking-wider brutal-btn ${mode === "login"
+                  ? "bg-[#A3E635] text-[#09090B] border-[#09090B]"
+                  : "bg-[#1B1B24] text-zinc-300"
+                  }`}
               >
                 Sign In
               </button>
               <button
                 type="button"
                 onClick={() => switchMode("register")}
-                className={`flex-1 py-2.5 font-bold uppercase text-sm tracking-wider brutal-btn ${
-                  mode === "register"
-                    ? "bg-[#A3E635] text-[#09090B] border-[#09090B]"
-                    : "bg-[#1B1B24] text-zinc-300"
-                }`}
+                className={`flex-1 py-2.5 font-bold uppercase text-sm tracking-wider brutal-btn ${mode === "register"
+                  ? "bg-[#A3E635] text-[#09090B] border-[#09090B]"
+                  : "bg-[#1B1B24] text-zinc-300"
+                  }`}
               >
                 Register
               </button>
@@ -278,12 +276,12 @@ export function AuthPage({ onAuth }: { onAuth: (user: User) => void }) {
               {loading
                 ? "Processing..."
                 : mode === "login"
-                ? "Enter Vault ->"
-                : mode === "register"
-                ? "Create Vault Account ->"
-                : mode === "forgot"
-                ? "Send Reset OTP ->"
-                : "Verify OTP & Reset Password ->"}
+                  ? "Enter Vault ->"
+                  : mode === "register"
+                    ? "Create Vault Account ->"
+                    : mode === "forgot"
+                      ? "Send Reset OTP ->"
+                      : "Verify OTP & Reset Password ->"}
             </button>
 
             {mode === "reset" && (
